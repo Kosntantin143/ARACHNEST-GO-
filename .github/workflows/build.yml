@@ -12,6 +12,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
+      - name: Restore build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+          key: buildozer-v1-${{ github.run_id }}
+          restore-keys: |
+            buildozer-v1-
       - name: Install system packages
         run: |
           sudo apt-get update
@@ -30,10 +39,20 @@ jobs:
       - name: Show short error summary
         if: failure()
         run: |
-          echo "=== ERROR LINES ==="
-          grep -n -E "ERROR|Error|error:|FAILED" build.log | cut -c1-200 | tail -25 || true
+          echo "=== GRADLE REASON ==="
+          grep -n -A12 "What went wrong" build.log | cut -c1-220 | tail -40 || true
+          echo "=== OTHER ERRORS ==="
+          grep -n -E "Execution failed|Could not|Unsupported|not found|FAILED" build.log | grep -v "grpmodu" | cut -c1-220 | tail -15 || true
           echo "=== LAST LINES ==="
-          tail -n 25 build.log | cut -c1-200
+          tail -n 15 build.log | cut -c1-200
+      - name: Save build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+          key: buildozer-v1-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         with:
           name: arachnest-apk
