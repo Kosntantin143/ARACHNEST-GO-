@@ -6,7 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,7 +26,14 @@ jobs:
           set +o pipefail
           yes | $HOME/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager --sdk_root=$HOME/.buildozer/android/platform/android-sdk "build-tools;37.0.0"
           set -o pipefail
-          buildozer -v android debug
+          buildozer -v android debug 2>&1 | tee build.log
+      - name: Show short error summary
+        if: failure()
+        run: |
+          echo "=== ERROR LINES ==="
+          grep -n -E "ERROR|Error|error:|FAILED" build.log | cut -c1-200 | tail -25 || true
+          echo "=== LAST LINES ==="
+          tail -n 25 build.log | cut -c1-200
       - uses: actions/upload-artifact@v4
         with:
           name: arachnest-apk
