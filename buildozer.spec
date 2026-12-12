@@ -6,12 +6,14 @@ source.dir = .
 source.include_exts = py
 version = 0.1
 requirements = python3,numpy,pygame,pyopengl
+p4a.commit = 3762c88c
 orientation = landscape
 fullscreen = 1
 android.archs = arm64-v8a
 android.api = 33
 android.minapi = 24
 android.accept_sdk_license = True
+android.release_artifact = apk
 
 [buildozer]
 log_level = 2
