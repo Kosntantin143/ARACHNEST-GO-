@@ -21,7 +21,12 @@ jobs:
           pip install --upgrade pip
           pip install buildozer "cython<3" setuptools
       - name: Build APK
-        run: buildozer -v android debug
+        run: |
+          buildozer -v android debug || true
+          set +o pipefail
+          yes | $HOME/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager --sdk_root=$HOME/.buildozer/android/platform/android-sdk "build-tools;37.0.0"
+          set -o pipefail
+          buildozer -v android debug
       - uses: actions/upload-artifact@v4
         with:
           name: arachnest-apk
