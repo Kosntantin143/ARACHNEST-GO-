@@ -104,6 +104,23 @@ try:
 except Exception:
     traceback.print_exc()
 
+# 2b) On Android the game file is a compiled .pyc (binary). The game reads its own
+#     file as text to make a signature -> make that tolerant instead of crashing.
+import builtins
+_real_open = builtins.open
+
+
+def _tolerant_open(file, mode="r", *a, **k):
+    try:
+        if isinstance(file, str) and file.endswith(".pyc") and "b" not in mode:
+            k.setdefault("errors", "replace")
+    except Exception:
+        pass
+    return _real_open(file, mode, *a, **k)
+
+
+builtins.open = _tolerant_open
+
 # 3) Run the game (try the possible file names; the first one that has main())
 CANDIDATES = ["game_main", "ARACHNEST_GO_26N"]
 try:
