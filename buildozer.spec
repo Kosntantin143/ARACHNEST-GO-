@@ -5,6 +5,7 @@ package.domain = org.arachnest
 source.dir = .
 source.include_exts = py
 version = 0.1
+icon.filename = %(source.dir)s/icon.png
 requirements = python3,numpy,pygame,pyopengl
 p4a.local_recipes = ./recipes
 orientation = landscape
