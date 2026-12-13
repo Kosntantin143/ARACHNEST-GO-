@@ -33,21 +33,24 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install buildozer "cython<3.1" setuptools
-      - name: Build APK
+      - name: Build release APK
+        env:
+          P4A_RELEASE_KEYSTORE: ${{ runner.temp }}/release.keystore
+          P4A_RELEASE_KEYSTORE_PASSWD: ${{ secrets.KEYSTORE_PASSWORD }}
+          P4A_RELEASE_KEYALIAS: game
+          P4A_RELEASE_KEYALIAS_PASSWD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          buildozer -v android debug || true
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$P4A_RELEASE_KEYSTORE"
+          test -s "$P4A_RELEASE_KEYSTORE" || { echo "Нет секрета KEYSTORE_BASE64"; exit 1; }
+          buildozer -v android release || true
           set +o pipefail
           yes | $HOME/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager --sdk_root=$HOME/.buildozer/android/platform/android-sdk "build-tools;37.0.0"
           set -o pipefail
-          buildozer -v android debug 2>&1 | tee build.log
+          buildozer -v android release 2>&1 | tee build.log
       - name: Show short error summary
         if: failure()
         run: |
-          echo "=== GRADLE REASON ==="
           grep -n -A12 "What went wrong" build.log | cut -c1-220 | tail -40 || true
-          echo "=== OTHER ERRORS ==="
-          grep -n -E "Execution failed|Could not|Unsupported|not found|FAILED" build.log | grep -v "grpmodu" | cut -c1-220 | tail -15 || true
-          echo "=== LAST LINES ==="
           tail -n 15 build.log | cut -c1-200
       - name: Save build cache
         if: always()
