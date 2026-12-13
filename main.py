@@ -110,11 +110,19 @@ try:
     sys.path.insert(0, BASE)
     src = os.path.join(BASE, "game_main.py")
     if os.path.exists(src):
-        runpy.run_path(src, run_name="__main__")
+        res = runpy.run_path(src, run_name="__main__")
     else:
         # On Android the .py files are packaged as compiled .pyc
-        runpy.run_module("game_main", run_name="__main__", alter_sys=True)
-    print("launcher: game returned normally after %.1fs" % (time.time() - T0))
+        res = runpy.run_module("game_main", run_name="__main__")
+    el = time.time() - T0
+    print("launcher: module executed in %.1fs, __name__=%r, names=%d, has main=%s"
+          % (el, res.get("__name__"), len(res), callable(res.get("main"))))
+    if el < 3 and callable(res.get("main")):
+        print("launcher: main() did not start by itself, calling it now")
+        res["main"]()
+        print("launcher: main() finished after %.1fs" % (time.time() - T0))
+    else:
+        print("launcher: game returned after %.1fs" % el)
 except SystemExit as e:
     print("launcher: game called exit, code =", e.code)
     raise
