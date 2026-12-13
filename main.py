@@ -104,25 +104,34 @@ try:
 except Exception:
     traceback.print_exc()
 
-# 3) Run the game
+# 3) Run the game (try the possible file names; the first one that has main())
+CANDIDATES = ["game_main", "ARACHNEST_GO_26N"]
 try:
     import runpy
     sys.path.insert(0, BASE)
-    src = os.path.join(BASE, "game_main.py")
-    if os.path.exists(src):
-        res = runpy.run_path(src, run_name="__main__")
-    else:
-        # On Android the .py files are packaged as compiled .pyc
-        res = runpy.run_module("game_main", run_name="__main__")
-    el = time.time() - T0
-    print("launcher: module executed in %.1fs, __name__=%r, names=%d, has main=%s"
-          % (el, res.get("__name__"), len(res), callable(res.get("main"))))
-    if el < 3 and callable(res.get("main")):
-        print("launcher: main() did not start by itself, calling it now")
-        res["main"]()
-        print("launcher: main() finished after %.1fs" % (time.time() - T0))
-    else:
-        print("launcher: game returned after %.1fs" % el)
+    print("launcher: files in app dir:", ", ".join(sorted(os.listdir(BASE)))[:300])
+    started = False
+    for name in CANDIDATES:
+        try:
+            res = runpy.run_module(name, run_name="__main__")
+        except ImportError as ex:
+            print("launcher: module", name, "not found:", repr(ex)[:100])
+            continue
+        el = time.time() - T0
+        has_main = callable(res.get("main"))
+        print("launcher: %s executed, t=%.1fs, names=%d, has main=%s"
+              % (name, el, len(res), has_main))
+        if not has_main:
+            continue  # empty or wrong file, try the next name
+        started = True
+        if el < 3:
+            print("launcher: main() did not start by itself, calling it now")
+            res["main"]()
+            print("launcher: main() finished after %.1fs" % (time.time() - T0))
+        break
+    if not started:
+        print("launcher: NO GAME FOUND (all candidates empty or missing)")
+        _show("NO GAME FOUND.\n" + open(LOG, errors="replace").read()[-2500:])
 except SystemExit as e:
     print("launcher: game called exit, code =", e.code)
     raise
