@@ -61,6 +61,49 @@ except Exception:
     pass
 print("launcher: start")
 
+import time
+T0 = time.time()
+
+# Extra diagnostics: what does pygame do before the game stops?
+try:
+    import pygame
+    print("pygame", pygame.version.ver, "SDL", pygame.get_sdl_version())
+    _n = [0]
+    _ev = pygame.event.get
+
+    def _evlog(*a, **k):
+        r = _ev(*a, **k)
+        for e in r:
+            if _n[0] < 40:
+                _n[0] += 1
+                print("EV %.1fs" % (time.time() - T0),
+                      pygame.event.event_name(e.type)[:28], str(e.dict)[:70])
+        return r
+    pygame.event.get = _evlog
+
+    _q = pygame.quit
+
+    def _quitlog():
+        print("pygame.quit() called from:")
+        traceback.print_stack(limit=5)
+        return _q()
+    pygame.quit = _quitlog
+
+    _sm = pygame.display.set_mode
+
+    def _smlog(*a, **k):
+        print("set_mode", a, k)
+        try:
+            r = _sm(*a, **k)
+            print("  -> ok", r.get_size())
+            return r
+        except Exception as ex:
+            print("  -> FAIL", repr(ex))
+            raise
+    pygame.display.set_mode = _smlog
+except Exception:
+    traceback.print_exc()
+
 # 3) Run the game
 try:
     import runpy
@@ -71,7 +114,7 @@ try:
     else:
         # On Android the .py files are packaged as compiled .pyc
         runpy.run_module("game_main", run_name="__main__", alter_sys=True)
-    print("launcher: game returned normally")
+    print("launcher: game returned normally after %.1fs" % (time.time() - T0))
 except SystemExit as e:
     print("launcher: game called exit, code =", e.code)
     raise
