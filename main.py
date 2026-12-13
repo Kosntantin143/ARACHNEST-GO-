@@ -21,8 +21,18 @@ try:
     except NameError:
         base = os.getcwd()
     sys.path.insert(0, base)
-    runpy.run_path(os.path.join(base, "game_main.py"), run_name="__main__")
+    src = os.path.join(base, "game_main.py")
+    if os.path.exists(src):
+        runpy.run_path(src, run_name="__main__")
+    else:
+        # On Android the .py files are packaged as compiled .pyc
+        runpy.run_module("game_main", run_name="__main__", alter_sys=True)
 except SystemExit:
     raise
 except BaseException:
-    _show_error(traceback.format_exc()[-3500:])
+    msg = traceback.format_exc()[-3000:]
+    try:
+        msg += "\nFILES: " + ", ".join(sorted(os.listdir(base)))[:400]
+    except Exception:
+        pass
+    _show_error(msg)
