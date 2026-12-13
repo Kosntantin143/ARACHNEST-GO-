@@ -1,38 +1,80 @@
 import os
 import sys
 import traceback
+import faulthandler
+
+try:
+    BASE = os.path.dirname(os.path.abspath(__file__))
+except NameError:
+    BASE = os.getcwd()
+LOG = os.path.join(BASE, "arachnest_log.txt")
 
 
-def _show_error(text):
-    # Show the error on screen with a native Android dialog (via SDL2).
+def _show(text):
+    # Native Android dialog via SDL2 (works even if pygame fails to import).
     try:
         import ctypes
         sdl = ctypes.CDLL("libSDL2.so")
         sdl.SDL_ShowSimpleMessageBox(
-            16, b"Arachnest error", text.encode("utf-8", "replace"), None)
+            16, b"Arachnest log", text.encode("utf-8", "replace"), None)
     except Exception:
         pass
 
 
+class _Tee:
+    def __init__(self, a, b):
+        self.a, self.b = a, b
+
+    def write(self, s):
+        for f in (self.a, self.b):
+            try:
+                f.write(s)
+                f.flush()
+            except Exception:
+                pass
+        return len(s)
+
+    def flush(self):
+        pass
+
+    def isatty(self):
+        return False
+
+
+# 1) Show the log of the previous run (if the game crashed, it is here)
+try:
+    if os.path.exists(LOG):
+        with open(LOG, "r", errors="replace") as f:
+            prev = f.read()
+        if prev.strip():
+            _show("PREVIOUS RUN:\n" + prev[-2800:])
+except Exception:
+    pass
+
+# 2) Log everything of this run into the file (incl. hard crashes)
+logf = open(LOG, "w", buffering=1)
+sys.stdout = _Tee(logf, sys.stdout)
+sys.stderr = _Tee(logf, sys.stderr)
+try:
+    faulthandler.enable(file=logf, all_threads=True)
+except Exception:
+    pass
+print("launcher: start")
+
+# 3) Run the game
 try:
     import runpy
-    try:
-        base = os.path.dirname(os.path.abspath(__file__))
-    except NameError:
-        base = os.getcwd()
-    sys.path.insert(0, base)
-    src = os.path.join(base, "game_main.py")
+    sys.path.insert(0, BASE)
+    src = os.path.join(BASE, "game_main.py")
     if os.path.exists(src):
         runpy.run_path(src, run_name="__main__")
     else:
         # On Android the .py files are packaged as compiled .pyc
         runpy.run_module("game_main", run_name="__main__", alter_sys=True)
-except SystemExit:
+    print("launcher: game returned normally")
+except SystemExit as e:
+    print("launcher: game called exit, code =", e.code)
     raise
 except BaseException:
-    msg = traceback.format_exc()[-3000:]
-    try:
-        msg += "\nFILES: " + ", ".join(sorted(os.listdir(base)))[:400]
-    except Exception:
-        pass
-    _show_error(msg)
+    traceback.print_exc()
+    _show(traceback.format_exc()[-3000:])
